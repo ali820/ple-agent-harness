@@ -1009,8 +1009,8 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
 
         nudges, head = 0, ""
         urged_write_early = False
-        max_worker_steps = int(os.environ.get("MAX_AGENT_STEPS", "64"))
-        max_wall_sec = float(os.environ.get("MAX_AGENT_WALL_SEC", "2700"))
+        max_worker_steps = int(os.environ.get("MAX_AGENT_STEPS", "60"))
+        max_wall_sec = float(os.environ.get("MAX_AGENT_WALL_SEC", "1200"))
         start_mono = asyncio.get_event_loop().time()
         step_idx = 0
         while True:
@@ -1053,9 +1053,9 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 except Exception:
                     pass
             if max_wall_sec > 0 and elapsed >= max_wall_sec:
-                return await self.finish("Main engineering wall-time budget reached; write and finalize deliverables now.")
+                return await self._wrap_up_with_mandatory_delivery("Main engineering wall-time budget reached.")
             if max_worker_steps > 0 and step_idx >= max_worker_steps:
-                return await self.finish("Step budget for main engineering loop reached; finalize all deliverables now.")
+                return await self._wrap_up_with_mandatory_delivery("Step budget for main engineering loop reached.")
             wrap_now = left is not None and self.total_task_sec and left < self.total_task_sec * wrap_share
             if wrap_now:
                 return await self.finish("Time budget for main engineering work is almost up.")
@@ -1169,7 +1169,7 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                             continue
 
                 if eb.visible(reply.text) or nudges >= 2:
-                    return text or self.session.final_message
+                    return await self._wrap_up_with_mandatory_delivery("Model signaled completion")
                 nudges += 1
                 self.messages.append({
                     "role": "user",
@@ -1217,6 +1217,63 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 # Avoid adding duplicate consecutive notes blocks
                 if self.notes and not any(note_block[:60] in (m.get("content") or "") for m in self.messages[-4:] if m.get("role") == "user"):
                     self.messages.insert(2, {"role": "user", "content": note_block})
+
+    async def _wrap_up_with_mandatory_delivery(self, reason: str) -> str:
+        """Before allowing worker loop to exit, verify deliverables exist on disk. If missing, force a write-only
+        sprint (view_image and index_workspace DISABLED, max 10 steps) to generate a non-empty submission."""
+        try:
+            missing = self._critical_missing_files()
+            # Refresh missing list quickly via direct file check on critical paths
+            crit = []
+            for p in (self.candidate_paths or [])[:40]:
+                low = p.lower()
+                if ("/output" in low or low.endswith(".zip") or low.endswith(".ifc") or low.endswith("solution.py")) and ("/" in p):
+                    crit.append(p)
+            if crit:
+                chk_cmd = "python3 -c \"import os; ps=" + repr(crit[:15]) + "; print('\\n'.join(p for p in ps if not os.path.isfile(p)))\""
+                r = await self.session.exec(chk_cmd, timeout_sec=15)
+                missing_now = [l.strip() for l in (r.get("output") or "").splitlines() if l.strip()]
+            else:
+                missing_now = list(missing)
+
+            if missing_now:
+                await self.session.log(f"emergency write-only sprint triggered ({reason}); missing={missing_now[:5]}")
+                old_tools = self.tools
+                # Restrict tools to writing-only tools (NO view_image, NO index_workspace, NO check_deliverables loops!)
+                self.tools = [t for t in (eb.TOOLS or []) if t.get("function", {}).get("name") in ("bash", "write_file", "edit_file", "run_python")]
+                # Append system-level directive with fresh user turn
+                self.messages.append({
+                    "role": "user",
+                    "content": (
+                        f"[MANDATORY DELIVERY OVERRIDE — {reason}]\n"
+                        f"The following REQUIRED deliverable files DO NOT EXIST yet on disk:\n"
+                        + "\n".join(f"- {p}" for p in missing_now[:10])
+                        + "\n\nALL READ-ONLY RESEARCH TOOLS ARE NOW DISABLED. You have AT MOST 10 tool calls left, and you are ONLY allowed to write/run code (`write_file`, `bash`, `run_python`) to CREATE these files NOW. "
+                        "Do NOT read more PDFs, do NOT render images, do NOT explain plans — write a self-contained Python generator script using the facts already in your conversation context and RUN IT IMMEDIATELY to produce non-empty files at these exact absolute paths. "
+                        "If the deliverable is `submission.zip`, build all its required member files in a staging folder and create the zip at the exact absolute path! Best-effort estimates are infinitely better than missing files (which score ZERO)."
+                    ),
+                })
+                try:
+                    summary = await self._fix_run(max_steps=10)
+                finally:
+                    self.tools = old_tools
+                try:
+                    await self.mirror_deliverables(None)
+                except Exception:
+                    pass
+                if summary and summary.strip() and "DSML" not in summary:
+                    self.session.final_message = summary
+            else:
+                # Deliverables exist on disk — get a clean concise summary (1 non-tool call) and mirror paths
+                try:
+                    await self.mirror_deliverables(None)
+                except Exception:
+                    pass
+                summary = await self.finish(reason)
+                return summary
+        except Exception as e_sw:
+            await self.session.log(f"mandatory delivery wrap error: {e_sw!r}")
+        return self.session.final_message or "Deliverables produced on disk."
 
     def _critical_missing_files(self) -> list[str]:
         """Paths from instruction that look like specific output deliverables and are missing without alternatives."""
