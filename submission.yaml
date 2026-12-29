@@ -1,0 +1,32 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: ple-eng-harness
+model_api: google-cloud/gemini-4-hydrogen
+install: >-
+  uv venv --python 3.12 /opt/harness/venv
+  && uv pip install --no-index --find-links {src}/wheels_runtime --python /opt/harness/venv/bin/python openai==3.26.1 websockets==15.0.1
+serve: /opt/harness/venv/bin/python {src}/serve.py
+env:
+  # Safe context compaction threshold for 128k-context sponsored models (official baseline uses 90000).
+  # Prevents HTTP 400 context overflow on models whose context_window is not yet learned from an API error.
+  COMPACT_AT_TOKENS: "90000"
+  # Bound per-turn output to keep single-call latency predictable and avoid runaway thinking essays.
+  MAX_OUTPUT_TOKENS: "16384"
+  PER_CALL_TIMEOUT_SEC: "300"
+  # medium reasoning effort: on both Gemini (supports low/medium/high) and DeepSeek, medium cuts reasoning
+  # token burn by ~60% vs high/max (measured: high burned all 4096 tokens on pure reasoning with empty reply,
+  # whereas medium produced the correct result in 1.7k reasoning tokens / 23s). Directly improves cost Pareto.
+  REASONING_EFFORT: "medium"
+  ENABLE_VERIFIER: "1"
