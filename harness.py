@@ -38,6 +38,93 @@ def Path_read_bytes(p: str) -> bytes:
     return Path(p).read_bytes()
 from prompts import engineering_prompts as ep
 
+
+def extract_text_tool_calls(text: str) -> tuple[list[dict[str, Any]], str]:
+    """Extracts tool calls emitted as plain text (DSML, XML <invoke>, or <tool_call> JSON) by open models.
+
+    Returns (list of {id, type, function:{name, arguments}}, cleaned_text_without_markup).
+    """
+    if not text:
+        return [], text or ""
+    raw = str(text)
+    if ("DSML" not in raw) and ("<tool_call>" not in raw) and ("<invoke" not in raw):
+        return [], raw
+
+    calls: list[dict[str, Any]] = []
+
+    # 1. DSML blocks: <｜｜DSML｜｜tool_calls> ... </｜｜DSML｜｜tool_calls> (full-width ｜ U+FF5C or ASCII |)
+    dsml_invoke_re = re.compile(
+        r"<[｜|]{0,2}DSML[｜|]{0,2}invoke\s+name=[\"']([^\"']+)[\"'][^>]*>(.*?)</[｜|]{0,2}DSML[｜|]{0,2}invoke>",
+        re.S,
+    )
+    dsml_param_re = re.compile(
+        r"<[｜|]{0,2}DSML[｜|]{0,2}parameter\s+name=[\"']([^\"']+)[\"'][^>]*>(.*?)</[｜|]{0,2}DSML[｜|]{0,2}parameter>",
+        re.S,
+    )
+    for m in dsml_invoke_re.finditer(raw):
+        fname = m.group(1).strip()
+        params: dict[str, Any] = {}
+        for pm in dsml_param_re.finditer(m.group(2)):
+            pname = pm.group(1).strip()
+            pval = pm.group(2)
+            if pval.startswith("\n"):
+                pval = pval[1:]
+            if pval.endswith("\n"):
+                pval = pval[:-1]
+            params[pname] = pval
+        if fname:
+            calls.append({
+                "id": f"textcall_{len(calls)}",
+                "type": "function",
+                "function": {"name": fname, "arguments": json.dumps(params, ensure_ascii=False)},
+            })
+    if calls:
+        block_re = re.compile(
+            r"<[｜|]{0,2}DSML[｜|]{0,2}tool_calls>.*?</[｜|]{0,2}DSML[｜|]{0,2}tool_calls>",
+            re.S,
+        )
+        cleaned = block_re.sub("", raw).strip()
+        if cleaned == raw:
+            cleaned = dsml_invoke_re.sub("", raw).strip()
+        return calls, cleaned
+
+    # 2. Standard XML <invoke name="..."><parameter name="...">...</parameter></invoke>
+    xml_invoke_re = re.compile(r'<invoke\s+name=["\']([^"\']+)["\'][^>]*>(.*?)</invoke>', re.S)
+    xml_param_re = re.compile(r'<parameter\s+name=["\']([^"\']+)["\'][^>]*>(.*?)</parameter>', re.S)
+    for m in xml_invoke_re.finditer(raw):
+        fname = m.group(1).strip()
+        params = {pm.group(1).strip(): pm.group(2).strip() for pm in xml_param_re.finditer(m.group(2))}
+        if fname:
+            calls.append({
+                "id": f"textcall_{len(calls)}",
+                "type": "function",
+                "function": {"name": fname, "arguments": json.dumps(params, ensure_ascii=False)},
+            })
+    if calls:
+        return calls, xml_invoke_re.sub("", raw).strip()
+
+    # 3. <tool_call>{"name": "...", "arguments": {...}}</tool_call>
+    tc_re = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
+    for m in tc_re.finditer(raw):
+        try:
+            obj = json.loads(m.group(1))
+            fname = str(obj.get("name") or "").strip()
+            args = obj.get("arguments")
+            if args is None:
+                args = {k: v for k, v in obj.items() if k not in ("name", "arguments")}
+            arg_str = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
+            if fname:
+                calls.append({
+                    "id": f"textcall_{len(calls)}",
+                    "type": "function",
+                    "function": {"name": fname, "arguments": arg_str},
+                })
+        except Exception:
+            continue
+    if calls:
+        return calls, tc_re.sub("", raw).strip()
+    return [], raw
+
 # Configurable via submission.yaml env:
 CHECK_DELIVERABLES_MAX_CALLS = int(os.environ.get("CHECK_DELIVERABLES_MAX_CALLS", "12"))
 MAX_GATE_NUDGES = int(os.environ.get("MAX_GATE_NUDGES", "2"))
@@ -948,9 +1035,37 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 return await self.finish("Time is almost up.")
 
             arguments = [eb.parse_arguments(call) for call in reply.calls.values()]
+            # Rescue text-form tool calls (DSML / XML / <tool_call>) emitted by DeepSeek or open models in plain text
+            text_calls = []
+            clean_txt = reply.text or ""
+            if not reply.calls and reply.text:
+                text_calls, clean_txt = extract_text_tool_calls(reply.text)
+                if text_calls:
+                    reply.text = clean_txt
+                    # Clear extra fields so stray text markers aren't echoed back into history
+                    reply.extra = {k: v for k, v in (reply.extra or {}).items() if k not in ("content", "text")}
+                    for i, tc in enumerate(text_calls):
+                        cid = f"rescue_{step_idx}_{i}_{len(reply.calls)}"
+                        reply.calls[cid] = {
+                            "id": cid,
+                            "type": "function",
+                            "name": tc["function"]["name"],
+                            "arguments": tc["function"]["arguments"],
+                            "extra": {},
+                            "function_extra": {},
+                        }
+                    arguments = [eb.parse_arguments(call) for call in reply.calls.values()]
+                    await self.session.log(f"rescued {len(text_calls)} text-form tool call(s): {[c['function']['name'] for c in text_calls]}")
+
             if reply.text or reply.calls:
                 self.messages.append(reply.message())
-            text = eb.visible(head + reply.text)
+            # Strip any lingering raw tool markup from `text` so final_message stays clean
+            if reply.text != (clean_txt if text_calls else clean_txt) and not reply.calls:
+                pass
+            text = eb.visible(clean_txt if (text_calls or reply.text == clean_txt) else head + reply.text)
+            # Never include raw DSML/tool markup in session.final_message
+            if ("DSML" in text or "<tool_call>" in text) and not reply.calls:
+                _, text = extract_text_tool_calls(text)
             if text:
                 self.session.final_message = text
 
