@@ -869,6 +869,16 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             page = int(d.get("page") or 1)
             dpi = int(d.get("dpi") or 140)
             caption = str(d.get("caption") or "")
+        # Hard cap on total view_image calls per task: prevents visual loops even when model re-saves image under new filenames.
+        max_vi = int(os.environ.get("MAX_VIEW_IMAGE_CALLS", "10"))
+        vi_count = getattr(self, "_view_image_total", 0) + 1
+        self._view_image_total = vi_count
+        if max_vi > 0 and vi_count > max_vi:
+            return (
+                f"[VIEW BUDGET REACHED] You have used all {max_vi} allowed visual inspection calls for this task. "
+                "No more image rendering is available. Use PDF text extraction (`fitz`/`pymupdf` `get_text()`), CAD vector analysis (`ezdxf`/`ifcopenshell`), "
+                "or spreadsheet/CSV parsing in Python, and WRITE YOUR DELIVERABLE FILES NOW using the facts you have already collected."
+            )
         text_only_mode = "text_only" if not self.vision_enabled else "vision"
         # Also allow PNG/JPG visual inspection when path is an image (VISION_HELPER_SCRIPT handles images directly)
         script_p = "/tmp/_eng_view_image.py"
