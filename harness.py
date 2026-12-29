@@ -803,6 +803,29 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
     async def run_tool(self, name: str, args: dict[str, Any]) -> str:
         if not isinstance(args, dict):
             return f"error: arguments for {name} must be a JSON object, got {type(args).__name__}"
+        # Loop-guard: detect identical repeated tool calls (e.g. repeated `view_image` on same page or identical bash command).
+        # Without this, local/small models can loop `bash -> view_image(same file) -> bash -> view_image` for 100+ turns.
+        if not hasattr(self, "_call_counts"):
+            self._call_counts = {}
+        try:
+            sig = name + ":" + json.dumps(args, sort_keys=True, ensure_ascii=False)[:1200]
+        except Exception:
+            sig = f"{name}:{args}"
+        cnt = self._call_counts.get(sig, 0) + 1
+        self._call_counts[sig] = cnt
+        if name == "view_image" and cnt >= 2:
+            return (
+                f"[LOOP GUARD] You have ALREADY viewed this exact image page {cnt} times in this session. "
+                "Re-viewing the identical image adds zero new information. Extracted drawing text/geometry from your earlier view is already in your context. "
+                "Do NOT view this page again or re-render/re-save this same image — proceed immediately to write your engineering solution code and deliverables!"
+            )
+        if cnt >= 3 and name in ("bash", "exec", "run_python", "read_file", "write_file", "edit_file"):
+            # Allow write_file/edit_file when content differs (already different in sig); block identical commands
+            return (
+                f"[LOOP GUARD] You have already executed this EXACT identical command {cnt - 1} times. "
+                "Running it again is a wasted step. Review the output you already received, make a concrete decision, and write a different script or write your deliverable files to disk NOW."
+            )
+
         # Inherit preloaded offline site-packages state from worker precheck (checked inside task container via flag file)
         self.libs_injected = True
         try:
@@ -1146,8 +1169,28 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
 
             nudges, head = 0, ""
             step_idx += 1
+            # Sliding-window recent-call pair loop detector: catch A->B->A->B loops (e.g. bash -> view_image -> bash -> view_image)
+            if not hasattr(self, "_recent_sigs"):
+                self._recent_sigs = []
+            batch_sig = tuple((c["name"], json.dumps(a, sort_keys=True, ensure_ascii=False)[:300]) for c, a in zip(reply.calls.values(), arguments) if isinstance(a, dict))
+            pair_repeat_cnt = sum(1 for s in self._recent_sigs[-8:] if s == batch_sig)
+            self._recent_sigs.append(batch_sig)
+
+            skip_all_for_loop = False
+            if pair_repeat_cnt >= 1 and batch_sig:
+                # Same exact single-call batch repeated >= 2 times within last 8 steps -> short-circuit
+                skip_all_for_loop = True
+
             for call, args in zip(reply.calls.values(), arguments):
-                result = await self.run_tool(call["name"], args) if isinstance(args, dict) else args
+                if skip_all_for_loop and name_is_loop_safe(call["name"]):
+                    result = await self.run_tool(call["name"], args) if isinstance(args, dict) else args
+                elif skip_all_for_loop:
+                    result = (
+                        "[LOOP GUARD — repetitive cycle detected] You have just issued this exact same tool call multiple times in the last few steps. "
+                        "STOP cycling between bash and view_image. Write down what you already learned in update_notes and write your deliverable script/files to disk NOW."
+                    )
+                else:
+                    result = await self.run_tool(call["name"], args) if isinstance(args, dict) else args
                 self.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
             self.flush_vision_images()
             left = self.session.time_left()
@@ -1416,6 +1459,10 @@ class ReviewerAgent(EngineeringAgent):
         return last_text or "VERDICT: PASS (reviewer ran out of time to produce new findings; prior checks found no blocking issue)"
 
 
+
+
+def name_is_loop_safe(name: str) -> bool:
+    return name in ("update_notes", "check_deliverables", "mirror_deliverables")
 
 
 def has_deliverable_target(paths: list[str]) -> bool:
