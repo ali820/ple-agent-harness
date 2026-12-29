@@ -42,11 +42,3 @@ A verification-first engineering agent harness built on the official PLE `custom
 uv run python -m kit check /path/to/ple-eng-harness
 uv run python -m kit artifacts /path/to/ple-eng-harness
 ```
-
-
----
-
-## Repository & artifacts provenance note
-
-- This repository hosts the competition harness implementation and its offline dependency wheels. It never contains Hugging Face PLE raw task data, task `task.toml` files, or hardcoded task answers.
-- `artifacts/` (when generated via official `eval/run.py`) is committed as an unpacked directory together with `manifest.json` for server-side verification.

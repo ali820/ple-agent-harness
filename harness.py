@@ -877,8 +877,13 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
 
         nudges, head = 0, ""
         urged_write_early = False
+        max_worker_steps = int(os.environ.get("MAX_AGENT_STEPS", "64"))
+        max_wall_sec = float(os.environ.get("MAX_AGENT_WALL_SEC", "2700"))
+        start_mono = asyncio.get_event_loop().time()
+        step_idx = 0
         while True:
             left = self.session.time_left()
+            elapsed = asyncio.get_event_loop().time() - start_mono
             # Urge early deliverable once 45% of budget has elapsed (prevents spending all time investigating/optimizing without writing)
             if (not urged_write_early and left is not None and self.total_task_sec
                     and left < self.total_task_sec * 0.55):
@@ -891,6 +896,10 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                         "If you have not written them yet, write your baseline solution to disk NOW before doing further refinements."
                     ),
                 })
+            if max_wall_sec > 0 and elapsed >= max_wall_sec:
+                return await self.finish("Main engineering wall-time budget reached; write and finalize deliverables now.")
+            if max_worker_steps > 0 and step_idx >= max_worker_steps:
+                return await self.finish("Step budget for main engineering loop reached; finalize all deliverables now.")
             wrap_now = left is not None and self.total_task_sec and left < self.total_task_sec * wrap_share
             if wrap_now:
                 return await self.finish("Time budget for main engineering work is almost up.")
@@ -985,6 +994,7 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 continue
 
             nudges, head = 0, ""
+            step_idx += 1
             for call, args in zip(reply.calls.values(), arguments):
                 result = await self.run_tool(call["name"], args) if isinstance(args, dict) else args
                 self.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
@@ -1055,7 +1065,8 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
 
         # Single bounded review round by default (prevents multi-round reviewer drift or infinite fix loops).
         # Override with VERIFIER_MAX_ROUNDS env var if desired.
-        max_rounds = max(1, min(2, int(os.environ.get("VERIFIER_MAX_ROUNDS", "1"))))
+        max_rounds = max(1, min(3, int(os.environ.get("VERIFIER_MAX_ROUNDS", "1"))))
+        allow_fix = os.environ.get("VERIFIER_ALLOW_FIX", "1") not in ("0", "false", "False", "no")
         for rnd in range(max_rounds):
             left = self.session.time_left()
             if left is not None and left < max(MIN_VERIFY_SEC, self.finish_margin * 1.5):
@@ -1082,14 +1093,17 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
 
             clean_v = verdict.strip().upper()
             first_line = clean_v.splitlines()[0].strip("*_ ") if clean_v else ""
-            if "FAIL" not in first_line or "PASS" in first_line:
+            is_fail = ("FAIL" in first_line and "PASS" not in first_line) or clean_v.startswith("VERDICT: FAIL")
+            if not is_fail:
                 break
-            if rnd >= max_rounds - 1:
+            already_fixed_once = getattr(self, "_verifier_fix_done", False)
+            if already_fixed_once or not allow_fix:
                 break
             left = self.session.time_left()
             if left is not None and left < max(120.0, self.finish_margin * 2):
                 break
 
+            self._verifier_fix_done = True
             # Worker fix round: bounded to at most 6 tool steps (never loops until timeout!)
             self.messages.append({
                 "role": "user",
