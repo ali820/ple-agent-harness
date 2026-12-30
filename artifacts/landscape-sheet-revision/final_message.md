@@ -1,0 +1,12 @@
+**Delivered**
+- `output/memo_to_callaway_2026-10-31.docx` — memo to Callaway for signature, dated 2026-10-31 (October 31, 2026), addressed to Garrett Nokes (VP, Land Development, Callaway Land Partners) from Max Braddock/Sundial. (Mirrored to `/app/output/memo_to_callaway_2026-10-31.docx`.)
+
+**Key findings (checked against current sheets & tracker)**
+- **L-4 (CC-PW 1st Review, 10/09/2026, Yeoman; binding):** 1 tree/20 lf per Title 30 ch. 30.64. 4,160 lf frontage = 208 trees required; 58 shown. Requires revised planting plan + revised annual irrigation demand. Confirmed on current L-1/L-2 (Windmill 2,560 lf/34 + Interior Collector 1,180 lf/16 + Rainbow 420 lf/8 = 4,160 lf/58) and planting tabulation/irrigation worksheet (58 street + 6 entry + 10 park = 74 total trees).
+- **Not clerical:** Fixing L-4 means +150 street trees (58→208, 74→224 total), L-1/L-2 schedule/plan reconciliation (also L-6), tabulation update, and irrigation-demand revision: 148,000→448,000 gal/yr for trees (0.45→1.37 ac-ft/yr); **total irrigation demand 3.28→4.20 ac-ft/yr (+0.92 ac-ft/yr, +28%)**. LVVWD will-serve confirmation should be refreshed (U-2).
+- **L-2/L-3 not closed by Vogel memo:** Adrienne Vogel’s 10/20/2026 AB 356 carve-out memo does not satisfy County’s requested Title 30 sec. 30.64.030(j) functional-turf classification/tabulation (L-2) and revised L-1 compliance note (L-3); tracker shows L-2/L-3 “Pending client.”
+- **Tracker (10/31/2026 working baseline):** L-4 Open (due 11/22); internal complete 11/22/2026; resubmittal target 11/30/2026; recordation target 12/18/2026. Open/prereq risks include G-3/G-7/G-8/NOI, F-1 CCFD coordination/F-4, U-2/U-5, M-1 NRS 278.360 deadline confirmation (unconfirmed), M-4/M-5, Parcel A amenity direction (Item #3), TAB material-change determination (Item #13/Advisory A-3).
+
+**Commitment recommendation (in memo)**
+- **Do not commit to 11/30/2026 resubmittal to Yeoman today** on a “clerical L-4 redline.”
+- **Conditional 11/30/2026 target only if** Callaway provides Parcel A amenity/turf/signatory direction by 11/01/2026; Ocotillo delivers revised L-2/L-1/L-4 plan + schedule + irrigation/tabulation by 11/04; and Sundial clears agency/recordation prerequisites (LVVWD demand confirmation, NRS 278.360 written confirmation, TAB/Planning material-change check, CCFD F-1, G-8 NOI, U-2/M items) per the dated action plan. If prerequisites slip, realistic fallback is week of 12/07/2026, putting 12/18/2026 recordation at risk.
