@@ -1404,7 +1404,7 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             await self.session.log(f"quality check warning (non-fatal): {_qe!r}")
         return []
 
-    async def _wrap_up_with_mandatory_delivery(self, reason: str, extra_feedback: str = "") -> str:
+    async def _wrap_up_with_mandatory_delivery(self, reason: str, extra_feedback: str = "", force_fix: bool = False) -> str:
         """Before allowing worker loop to exit, verify deliverables exist AND are non-placeholder. If missing/stub, force write-only sprint."""
         try:
             crit = []
@@ -1422,25 +1422,36 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             # Also check quality (empty CSVs / placeholder text) for existing zips
             quality_probs = await self._async_deliverable_quality_check()
 
-            if missing_now or quality_probs:
-                await self.session.log(f"emergency delivery sprint triggered ({reason}); missing={missing_now[:4]} quality={quality_probs[:4]}")
+            if missing_now or quality_probs or force_fix:
+                await self.session.log(f"emergency delivery sprint triggered ({reason}, force_fix={force_fix}); missing={missing_now[:4]} quality={quality_probs[:4]}")
                 old_tools = self.tools
                 # Keep bash, write_file, edit_file (standard tool schemas present on client)
                 self.tools = [t for t in (eb.TOOLS or []) if t.get("function", {}).get("name") in ("bash", "write_file", "edit_file")]
                 missing_block = "\n".join(f"- {p}" for p in (missing_now + quality_probs)[:12])
                 fb_block = ("\nReviewer feedback on what failed:\n" + extra_feedback[:2000]) if extra_feedback else ""
-                self.messages.append({
-                    "role": "user",
-                    "content": (
+                if force_fix and not (missing_now or quality_probs):
+                    prompt_txt = (
+                        f"[REVIEW FIX SPRINT — {reason}]\n"
+                        "The deliverable files exist on disk, but the engineering review identified specific issues to fix:\n"
+                        + extra_feedback[:2400]
+                        + "\n\nMake only targeted, verified corrections to those issues and save the corrected deliverables to their exact required paths. "
+                        "If any deliverable file is missing or broken when you check, write it now. "
+                        "You have at most 10 tool calls. Act with tool calls immediately — verify the files exist and are non-empty before replying."
+                    )
+                else:
+                    prompt_txt = (
                         f"[MANDATORY DELIVERY SPRINT — {reason}]\n"
                         f"The deliverable files are missing or still contain placeholder/empty content:\n{missing_block}{fb_block}\n\n"
                         "ALL read-only exploration (`view_image`, `index_workspace`) is DISABLED. "
-                        "If a `solution.py` error or traceback is listed above, READ THE ERROR CAREFULLY and fix `/app/files/.../output/solution.py` (or the exact deliverable path) directly so running it produces the required output file without errors. " + 
+                        "If a `solution.py` error or traceback is listed above, READ THE ERROR CAREFULLY and fix `/app/files/.../output/solution.py` (or the exact deliverable path) directly so running it produces the required output file without errors. "
                         "Otherwise write a concise Python script (`write_file` to `/tmp/solve_now.py`, <=60 lines per write, then run it with `bash`) "
                         "that populates real numbers from the measurements/specs already in your context (never leave all quantities = 0 and never write 'placeholder' text) "
                         "and creates every required deliverable file at its exact required path (including a valid `submission.zip` with all required member CSV/MD files filled with real content). "
                         "You have at most 12 tool calls. Act with tool calls immediately — do not reply with prose until the files are written and verified on disk."
-                    ),
+                    )
+                self.messages.append({
+                    "role": "user",
+                    "content": prompt_txt,
                 })
                 try:
                     summary = await self._fix_run(max_steps=12, force_tool_first=10)
@@ -1790,7 +1801,7 @@ if not os.path.isfile(tz):
 
 async def _solve_impl(session: taskbridge.Session) -> str:
     print(
-        f"ple-eng-harness v1: workdir {session.workdir}, model {eb.MODEL}, "
+        f"ple-eng-harness v1.12.2: workdir {session.workdir}, model {eb.MODEL}, "
         f"{len(session.mcp_servers)} MCP server(s)",
         file=sys.stderr,
     )
