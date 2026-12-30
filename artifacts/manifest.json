@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-30T08:23:58Z",
+  "created": "2026-12-30T08:25:07Z",
   "harness": {
     "name": "ple-eng-harness",
     "model_api": "google-cloud/gemini-4-hydrogen",
@@ -126,20 +126,6 @@
       "deleted": [],
       "skipped": []
     },
-    "seismic-diaphragm-shear": {
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-      "run": "clean24_partB",
-      "trial": "seismic-diaphragm-shear__JrWXPw6",
-      "ended": "ok",
-      "reward": 0.0,
-      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
-      "files": {
-        "filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
-      },
-      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
-      "deleted": [],
-      "skipped": []
-    },
     "data-center-site-model": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "clean24",
@@ -166,20 +152,6 @@
       "deleted": [],
       "skipped": []
     },
-    "roof-deck-design": {
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-      "run": "clean24_partB",
-      "trial": "roof-deck-design__wpHTCrY",
-      "ended": "ok",
-      "reward": 0.180952,
-      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
-      "files": {
-        "filesystem/final_batch4__structural_task7_roof_deck_design__blind/output/submission.zip": "0b932c33778ba654ca779fcf68dfc072bf70f659"
-      },
-      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
-      "deleted": [],
-      "skipped": []
-    },
     "landscape-sheet-revision": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "clean24",
@@ -195,12 +167,12 @@
       "skipped": []
     },
     "cooling-water-flush-plan": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "clean24_unmeasured",
       "trial": "cooling-water-flush-plan__bqGuABB",
       "ended": "ok; graded again from its deliverables",
       "reward": 0.0,
       "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
       },
@@ -209,12 +181,12 @@
       "skipped": []
     },
     "eor-review-corrections": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "clean24_unmeasured",
       "trial": "eor-review-corrections__9Sgr7mP",
       "ended": "ok; graded again from its deliverables",
       "reward": 0.0,
       "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "filesystem/dc_structural__eor_revision__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
       },
@@ -223,12 +195,12 @@
       "skipped": []
     },
     "foundation-strategy": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "clean24_unmeasured",
       "trial": "foundation-strategy__oFZ3SJ4",
       "ended": "ok; graded again from its deliverables",
       "reward": 0.0,
       "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "filesystem/dc_structural__foundation_strategy__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
       },
@@ -237,14 +209,56 @@
       "skipped": []
     },
     "lv-cable-sizing": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "clean24_unmeasured",
       "trial": "lv-cable-sizing__npRkJqJ",
       "ended": "ok; graded again from its deliverables",
       "reward": 0.0,
       "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "filesystem/electrical__lv_cable_sizing__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "roof-deck-design": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "clean24_partB",
+      "trial": "roof-deck-design__wpHTCrY",
+      "ended": "ok",
+      "reward": 0.180952,
+      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
+      "files": {
+        "filesystem/final_batch4__structural_task7_roof_deck_design__blind/output/submission.zip": "0b932c33778ba654ca779fcf68dfc072bf70f659"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "seismic-diaphragm-shear": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "clean24_partB",
+      "trial": "seismic-diaphragm-shear__JrWXPw6",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
+      "files": {
+        "filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "wind-diaphragm-shear": {
+      "run": "clean24_partB",
+      "trial": "wind-diaphragm-shear__Gme3w9b",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
       },
       "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
       "deleted": [],
