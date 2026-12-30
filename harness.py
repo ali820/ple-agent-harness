@@ -385,11 +385,14 @@ class EngineeringAgent(eb.Agent):
 
     def python_env_prefix(self) -> str:
         # Use `export ...; ` (NOT `VAR=val cmd`) so PYTHONPATH applies to the ENTIRE shell command chain
-        # including `cd /tmp && python3 ...`, pipes and subshells. ReviewerAgent shares it automatically.
-        return f"export PYTHONPATH={TASK_SITE_DIR}:$PYTHONPATH; "
+        # including `cd /tmp && python3 ...`, pipes and subshells.
+        # Keep container's own packages first via sitecustomize-free ordering: put bundled dir AFTER existing PYTHONPATH
+        # so preloaded native extensions never shadow container-built native packages.
+        return f"export PYTHONPATH=${{PYTHONPATH}}:{TASK_SITE_DIR}; "
 
     async def bash(self, command: str, timeout_sec: int = 120) -> str:
-        command = self.python_env_prefix() + command
+        # Enable pipefail so `python3 script.py 2>&1 | tail` returns script's failure code instead of masking it as 0
+        command = "set -o pipefail; " + self.python_env_prefix() + command
         cap = int(self.session.limits.get("exec_timeout_sec") or 600)
         left = self.session.time_left()
         if left is not None:
@@ -408,6 +411,37 @@ class EngineeringAgent(eb.Agent):
             selected = [f for f in whl_files if f.split("-")[0].lower().replace("_", "-") in wanted or f.split("-")[0].lower().replace("_", "-") in deps_keep]
             if selected:
                 whl_files = selected
+
+        # Filter wheels by container Python ABI: pure-python (`py3-none-any`, `py2.py3-none-any`) always compatible;
+        # binary wheels only compatible when wheel ABI tag matches container's Python (e.g., cp312 on 3.12, abi3 where supported).
+        py_info_r = await self.session.exec("python3 -c \"import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')\"", timeout_sec=15)
+        py_mm = ((py_info_r.get("output") or "3.12").strip().splitlines() or ["3.12"])[-1]
+        abi_tag = "cp" + py_mm.replace(".", "")  # e.g. "cp312" or "cp313"
+        filtered_wheels = []
+        for wf in whl_files:
+            parts = wf[:-4].split("-")
+            if len(parts) >= 5:
+                # wheel tags: {name}-{version}-{py tag}-{abi tag}-{platform tag} (py tag may contain dots)
+                py_tags = set(parts[-3].split("."))
+                abi_tags = set(parts[-2].split("."))
+                plat = parts[-1]
+                if py_tags <= {"py3", "py2", "py311", "py312", "py313"} and ("none" in abi_tags and plat == "any"):
+                    filtered_wheels.append(wf)  # pure Python
+                    continue
+                # Compatible if exact cpXY tag matches, OR abi3 tag matches and wheel's min Python version <= current version
+                if abi_tag in py_tags and abi_tag in abi_tags:
+                    filtered_wheels.append(wf)
+                elif "abi3" in abi_tags:
+                    try:
+                        cur_n = int(abi_tag[2:])
+                        min_n = min(int(t[2:]) for t in py_tags if t.startswith("cp") and t[2:].isdigit())
+                        if min_n <= cur_n:
+                            filtered_wheels.append(wf)
+                    except Exception:
+                        pass
+            else:
+                filtered_wheels.append(wf)
+        whl_files = filtered_wheels
 
         await self.session.exec(f"mkdir -p {TASK_SITE_DIR} /tmp/_ple_wheels", timeout_sec=30)
         for wf in whl_files:
@@ -711,13 +745,22 @@ for src, dsts in (explicit_map or {}).items():
             d_full = d if d.startswith('/') else os.path.join(workdir, d)
             copy_file(s_full, d_full)
 
-# 2. Exact absolute deliverable paths explicitly mentioned in instruction (backticked or bare, starting /filesystem, /app, /output)
+# 2. Exact absolute deliverable paths explicitly mentioned in instruction (supports BOTH `/filesystem/foo.docx`
+# at root AND `/filesystem/dir/sub/output/submission.zip` in nested directories)
 abs_paths = set()
-for m in re.finditer(r"(/(?:filesystem|app|output)(?:/[A-Za-z0-9_.@+\-]+)+/([A-Za-z0-9_.@+\-]+\.[A-Za-z0-9]{2,6}))", instruction):
+for m in re.finditer(r"(/(?:filesystem|app|output)(?:/[A-Za-z0-9_.@+\-]+)*?/([A-Za-z0-9_.@+\-]+\.[A-Za-z0-9]{2,6})|/(?:filesystem|app|output)/([A-Za-z0-9_.@+\-]+\.[A-Za-z0-9]{2,6}))", instruction):
     p = m.group(1).rstrip('.')
-    # Exclude input files (e.g. under project/ or /input/ unless inside /output/)
+    low = p.lower()
     if '/output/' in p or p.endswith('submission.zip'):
         abs_paths.add(p)
+    elif not any(seg in low for seg in ('/input/', '/inputs/', '/docs/', '/spec/', '/drawings/', '/reference/')):
+        if low.endswith(('.docx', '.xlsx', '.pdf', '.zip', '.md', '.csv', '.json', '.ifc', '.dxf', '.py', '.pptx', '.txt')):
+            abs_paths.add(p)
+
+# Also match 'Save it as /filesystem/...' or 'Save as `/filesystem/...`' patterns explicitly (allows spaces in directory names)
+for m in re.finditer(r"(?i)save(?:\s+it|\s+the\s+file|\s+memo)?\s+as\s+[`'\"]?(/(?:filesystem|app|output)/[^`'\"\n]+\.[A-Za-z0-9]{2,6})", instruction):
+    p = m.group(1).rstrip('.,;')
+    abs_paths.add(p)
 
 # Also support instruction absolute directories mentioned as deliverable destinations (e.g. 'Save the files that make up your answer under `output/`')
 # Collect source files: gather from workdir/output, /app/output, and each abs_path's parent directory, plus /tmp/pkg if task built it there
@@ -782,12 +825,21 @@ for od in target_out_dirs:
             dst = os.path.join(od, fn)
         copy_file(src, dst)
 
-# 3c. Mirror /filesystem/<path> to /filesystem/filesystem/<path> (official dev_set.yaml dual-path pattern) when source exists
+# 3c. Mirror /filesystem/<path> to BOTH /filesystem/filesystem/<path> (dual-path pattern)
+# AND /app/files/<basename> when /app exists or is created by task (many graders copy /app/files/. as submission root!).
+# If /app does not exist at all (pure /filesystem tasks), do NOT create /app; if /app exists, mirror into /app/files/.
+has_app = os.path.isdir('/app')
 for p in list(abs_paths):
-    if p.startswith('/filesystem/') and not p.startswith('/filesystem/filesystem/'):
-        dbl = '/filesystem' + p
-        if os.path.isfile(p):
+    if os.path.isfile(p):
+        if p.startswith('/filesystem/') and not p.startswith('/filesystem/filesystem/'):
+            dbl = '/filesystem' + p
             copy_file(p, dbl)
+            if has_app:
+                copy_file(p, '/app/files/' + os.path.basename(p))
+        elif p.startswith('/app/files/'):
+            rel = p[len('/app/files/'):]
+            copy_file(p, '/filesystem/' + rel)
+            copy_file(p, '/filesystem/' + os.path.basename(p))
 
 print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ensure_ascii=False))
 '''
@@ -1240,8 +1292,8 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             if low.endswith("solution.py") and p.startswith("/"):
                 if p not in sol_pys:
                     sol_pys.append(p)
-            if ("/output" in low or low.endswith((".zip", ".ifc"))) and p.startswith("/"):
-                if p not in all_out:
+            if ("/output" in low or "/filesystem" in low or low.endswith((".zip", ".ifc", ".docx", ".xlsx"))) and p.startswith("/"):
+                if p not in all_out and "/input" not in low:
                     all_out.append(p)
         if not (zips or sol_pys or all_out):
             return []
@@ -1258,6 +1310,8 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             "for p in all_out:\n"
             "    if os.path.isfile(p):\n"
             "        try:\n"
+            "            if os.path.getsize(p) < 150 and p.lower().endswith(('.docx', '.xlsx', '.zip', '.ifc', '.pdf')):\n"
+            "                probs.append(f'{p} is tiny/empty ({os.path.getsize(p)} bytes) — write a complete real deliverable.')\n"
             "            h = hashlib.sha256(open(p, 'rb').read()).hexdigest()\n"
             "            if p in stub_map and h == stub_map[p]:\n"
             "                probs.append(f'{p} is STILL the untouched original starter stub/template (identical bytes). You MUST replace it with real model/code output.')\n"
