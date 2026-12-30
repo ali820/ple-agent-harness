@@ -1,11 +1,11 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-30T07:45:41Z",
+  "created": "2026-12-30T08:16:06Z",
   "harness": {
     "name": "ple-eng-harness",
     "model_api": "google-cloud/gemini-4-hydrogen",
-    "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+    "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
     "files": {
       ".gitattributes": "100644 8c350de7b87ec677ba8484408c91630ac29e1670",
       ".gitignore": "100644 897108f1504462d474eedd1c2483627ccdae518c",
@@ -13,13 +13,13 @@
       "README.md": "100644 a952601914ad9817fe9dd1c4f66118048cc38c05",
       "deliverables.py": "100644 1afeb3ee5899624ae2a13d01f70df304087dd874",
       "engine_base.py": "100644 711cebeceb0656932afc76f6ad3f01f26efbf74c",
-      "harness.py": "100644 b01f36df2a05919b397c0834fd3d0935d9525a49",
+      "harness.py": "100644 43959b4161091f7e306474e2cebc92bcfadb091d",
       "local_mcp_bridge.py": "100644 14848b9a997838b7d6c2218064c950093e7a63f0",
       "prompts/__init__.py": "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
       "prompts/engineering_prompts.py": "100644 7d9768248227b62496a4437838e40ec2ea4a5be2",
       "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
       "serve.py": "100644 0e29db93895200f10e25a5212d0b4f41fdd7f29d",
-      "submission.yaml": "100644 2d10de8bf853754af3deaacc5637b28bb5aa2de2",
+      "submission.yaml": "100644 400cebfd17a3f88b75df9e037b3474b3d6584d3c",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
       "tests/test_deliverables.py": "100644 b4cd938c9c0934aa08f8642eaefb79adb35aa9ba",
       "wheels/et_xmlfile-2.0.0-py3-none-any.whl": "100644 52a7eecaf4c9067dd2c0053da9b2a5080a29d696",
@@ -56,7 +56,7 @@
       "wheels_runtime/typing_inspection-0.4.5-py3-none-any.whl": "100644 b64c6a61302bffab3eab35724c1f05f9c2d249d9",
       "wheels_runtime/websockets-15.0.1-cp312-cp312-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "100644 0062cee45197cc257652e3549efde773ef6a01a7"
     },
-    "commit": "df434f52f9ac1703dbd9c8558a38c3ae1a448df6",
+    "commit": "b4a4f5416e80d4aeb24a3d2ad89aa4f47da5684e",
     "dirty": false
   },
   "tasks": {
@@ -117,24 +117,24 @@
       "skipped": []
     },
     "data-center-site-model": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "unified24",
       "trial": "data-center-site-model__Q4wpjEq",
       "ended": "ok",
       "reward": 0.0,
       "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {},
       "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
       "deleted": [],
       "skipped": []
     },
     "data-hall-mep-routing": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "unified24",
       "trial": "data-hall-mep-routing__KYwrqTn",
       "ended": "ok",
       "reward": 0.0,
       "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "app/files/dc_model__hall_seed000_d000__mep_routing/output/solution.py": "aa1c73e66a5c1639a92d2db97b44820bf28ded75"
       },
@@ -142,28 +142,40 @@
       "deleted": [],
       "skipped": []
     },
-    "data-hall-mep-routing-offset": {
-      "run": "unified24",
-      "trial": "data-hall-mep-routing-offset__qg7V2zc",
-      "ended": "ok",
-      "reward": 0.0,
-      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-      "files": {
-        "app/files/dc_model__hall_seed005_d100__mep_routing/output/solution.py": "78e7b913f93744423ded42662e3fc249a978dd0b"
-      },
-      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
-      "deleted": [],
-      "skipped": []
-    },
     "emergency-spillway-check": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "unified24",
       "trial": "emergency-spillway-check__z32kokY",
       "ended": "ok",
       "reward": 0.0,
       "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {},
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-hall-mep-routing-offset": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "clean24",
+      "trial": "data-hall-mep-routing-offset__8EWNqAu",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
+      "files": {},
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "seismic-diaphragm-shear": {
+      "run": "clean24_partB",
+      "trial": "seismic-diaphragm-shear__JrWXPw6",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "809265f7c9a6f345050f25a7a5ae8300de3fee522356fbe81ba8bfee4b54c772",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
+      },
       "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
       "deleted": [],
       "skipped": []
