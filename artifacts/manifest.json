@@ -1,0 +1,172 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-30T07:45:41Z",
+  "harness": {
+    "name": "ple-eng-harness",
+    "model_api": "google-cloud/gemini-4-hydrogen",
+    "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+    "files": {
+      ".gitattributes": "100644 8c350de7b87ec677ba8484408c91630ac29e1670",
+      ".gitignore": "100644 897108f1504462d474eedd1c2483627ccdae518c",
+      "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "README.md": "100644 a952601914ad9817fe9dd1c4f66118048cc38c05",
+      "deliverables.py": "100644 1afeb3ee5899624ae2a13d01f70df304087dd874",
+      "engine_base.py": "100644 711cebeceb0656932afc76f6ad3f01f26efbf74c",
+      "harness.py": "100644 b01f36df2a05919b397c0834fd3d0935d9525a49",
+      "local_mcp_bridge.py": "100644 14848b9a997838b7d6c2218064c950093e7a63f0",
+      "prompts/__init__.py": "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "prompts/engineering_prompts.py": "100644 7d9768248227b62496a4437838e40ec2ea4a5be2",
+      "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
+      "serve.py": "100644 0e29db93895200f10e25a5212d0b4f41fdd7f29d",
+      "submission.yaml": "100644 2d10de8bf853754af3deaacc5637b28bb5aa2de2",
+      "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
+      "tests/test_deliverables.py": "100644 b4cd938c9c0934aa08f8642eaefb79adb35aa9ba",
+      "wheels/et_xmlfile-2.0.0-py3-none-any.whl": "100644 52a7eecaf4c9067dd2c0053da9b2a5080a29d696",
+      "wheels/ezdxf-1.4.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "100644 84d9f39e7e27a3d7264e432adedcb810c42971d5",
+      "wheels/fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "100644 9bcb53b1cd2c60abde15090ce451f52dc725a490",
+      "wheels/ifcopenshell-0.9.0.post1-py312-none-manylinux_2_31_x86_64.whl": "100644 28ce36e36051c7f57c33da0ebd9334da0d0e01c4",
+      "wheels/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl": "100644 a2236b1b7727295ab9761cecd1b4a1bf7d801c01",
+      "wheels/numpy-2.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": "100644 833aaba3584b73c22a6ab357e569a2629fd2899d",
+      "wheels/openpyxl-3.1.5-py2.py3-none-any.whl": "100644 e1dccd4abf26c7d396c9f7bb865e6a6391f8eb89",
+      "wheels/pandas-3.1.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "100644 c5e92e403cc98fa08bc43762f07ab82bd9d4a64b",
+      "wheels/pymupdf-2.3-cp311-abi3-manylinux_2_28_x86_64.whl": "100644 65e5b0a13fbdcd2818cf02552a3568da3dd14cc0",
+      "wheels/pyparsing-3.3.4-py3-none-any.whl": "100644 658f3f903eaa8383208d6d49e04991c6e6fff038",
+      "wheels/python_dateutil-4.0.0-py3-none-any.whl": "100644 4bdd33ff0dbb8139e01ddd32fa1baff46144039c",
+      "wheels/python_docx-1.2.0-py3-none-any.whl": "100644 8184d8f3a40ba16aa5afc5a24a0e1956a2d0c092",
+      "wheels/pytz-2026.6-py2.py3-none-any.whl": "100644 50a3c870ce69d4c1744f22436541983c481bdfa8",
+      "wheels/scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": "100644 e7d5d58078744451640c732286a8feee99a62026",
+      "wheels/shapely-2.2.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "100644 e770649b552053e1388be7619263c3f6ed7e3fc5",
+      "wheels/six-1.17.0-py2.py3-none-any.whl": "100644 c506fd05b5b4993aae04f867964510d761d60624",
+      "wheels/typing_extensions-4.16.0-py3-none-any.whl": "100644 9f9aae6adc3bf050c4101be0e7037edfedf28b7e",
+      "wheels/tzdata-2026.6-py2.py3-none-any.whl": "100644 345e0b9ecb88ae7904a6b19ecfe919099f90b011",
+      "wheels_runtime/annotated_types-0.9.0-py3-none-any.whl": "100644 ed9ed54c3b3d33e5f14b0747595eb031ccb0ff2d",
+      "wheels_runtime/anyio-4.16.0-py3-none-any.whl": "100644 53f2bfb36699fb7fe2efd3b3b10c69b3f97dfa72",
+      "wheels_runtime/h11-0.16.0-py3-none-any.whl": "100644 f12b3ce76d7e422f27eb873b155506de68239ef3",
+      "wheels_runtime/httpcore2-2.18.4-py3-none-any.whl": "100644 21c56723b55cc5df730246500581540a55648932",
+      "wheels_runtime/httpx2-2.18.4-py3-none-any.whl": "100644 868d3e37bd3035b586e5820c5b92d8d43ef4edbd",
+      "wheels_runtime/idna-3.22-py3-none-any.whl": "100644 3bb98d91709916403dcac10697692f389edbe2fd",
+      "wheels_runtime/jiter-0.21.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "100644 7641231a55df621cb026aa5c354d2416b90df786",
+      "wheels_runtime/openai-3.26.1-py3-none-any.whl": "100644 a3eba32c8cafc39bebb433ba393c3185420a465b",
+      "wheels_runtime/pydantic-2.14.4-py3-none-any.whl": "100644 5a9a8683fb1ef502abf964021772731daaf7c971",
+      "wheels_runtime/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "100644 ad1f062ff4887c7414d74d2ec7bc2e6143b855ae",
+      "wheels_runtime/sniffio-1.3.1-py3-none-any.whl": "100644 04f44e47d69d33e39c88ce206e3f100443083f17",
+      "wheels_runtime/truststore-0.10.5-py3-none-any.whl": "100644 5f74a6c57da13c5a65347d02e182dc08587c5d36",
+      "wheels_runtime/typing_extensions-4.16.0-py3-none-any.whl": "100644 9f9aae6adc3bf050c4101be0e7037edfedf28b7e",
+      "wheels_runtime/typing_inspection-0.4.5-py3-none-any.whl": "100644 b64c6a61302bffab3eab35724c1f05f9c2d249d9",
+      "wheels_runtime/websockets-15.0.1-cp312-cp312-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "100644 0062cee45197cc257652e3549efde773ef6a01a7"
+    },
+    "commit": "df434f52f9ac1703dbd9c8558a38c3ae1a448df6",
+    "dirty": false
+  },
+  "tasks": {
+    "cooling-water-flush-plan": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "u24_checks_regrade_2",
+      "trial": "cooling-water-flush-plan__EbLbTvV",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "files": {
+        "filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-hall-device-takeoff": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "u24_checks_regrade_2",
+      "trial": "data-hall-device-takeoff__X7XpqUN",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "files": {
+        "filesystem/final_batch4__electrical_task17_ec_0205_d100__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "division-26-specifications": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "u24_checks_regrade_2",
+      "trial": "division-26-specifications__FBf7Xwh",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "files": {
+        "filesystem/final_batch4__electrical_task8_electrical_specs__blind/output/submission.zip": "15cb0ecb3e219d1701294bfdf0fe3f5cb5d208e7"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "engineers-estimate-check": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "single_eng_est",
+      "trial": "engineers-estimate-check__dD55szb",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.065217,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "files": {
+        "filesystem/Correspondence/Client/Memo_to_Callaway_2026-10-31.docx": "d67b10fe9a945f1d3079d2907e0485984149162b"
+      },
+      "final_message": "efc0cf2aa542faa2db0bf6a275bbd384366e6a11",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-center-site-model": {
+      "run": "unified24",
+      "trial": "data-center-site-model__Q4wpjEq",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {},
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-hall-mep-routing": {
+      "run": "unified24",
+      "trial": "data-hall-mep-routing__KYwrqTn",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/dc_model__hall_seed000_d000__mep_routing/output/solution.py": "aa1c73e66a5c1639a92d2db97b44820bf28ded75"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-hall-mep-routing-offset": {
+      "run": "unified24",
+      "trial": "data-hall-mep-routing-offset__qg7V2zc",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/dc_model__hall_seed005_d100__mep_routing/output/solution.py": "78e7b913f93744423ded42662e3fc249a978dd0b"
+      },
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    },
+    "emergency-spillway-check": {
+      "run": "unified24",
+      "trial": "emergency-spillway-check__z32kokY",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "ce1782dea8feb85d6f76f49bc512ec02b43fc185280a6712f03eda6336187ddf",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {},
+      "final_message": "b12c3d3b84c45c654ee3a7111f8c077769d14529",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
