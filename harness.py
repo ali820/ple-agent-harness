@@ -377,7 +377,8 @@ class EngineeringAgent(eb.Agent):
         # saying "image wasn't provided in a visible format" — deepseek-v4-pro is text-only!
         # Also gpt-oss is text-only. Disable vision image attachment for known text-only models automatically.
         mdl_l = (os.environ.get("MODEL_NAME") or getattr(eb, "MODEL", "") or "").lower()
-        if any(tag in mdl_l for tag in ("deepseek", "gpt-oss", "glm-")):
+        base_l = (os.environ.get("MODEL_BASE_URL") or "").lower()
+        if any(tag in mdl_l for tag in ("deepseek", "gpt-oss", "glm-", "iceman")) or ":14030" in base_l:
             self.vision_enabled = False
         self.pending_vision_images: list[tuple] = []
         self.libs_injected = False
@@ -1223,18 +1224,77 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
         return getattr(self, "_placeholder_reasons", [])
 
     async def _async_deliverable_quality_check(self) -> list[str]:
-        """Inspect zip deliverables on disk for empty CSVs / placeholder text so a stub draft is NOT mistaken for a real deliverable."""
+        """Three deterministic anti-zero gates before exit:
+        (a) No deliverable file is byte-identical to its initial starter stub (initial_stub_hashes).
+        (b) Every deliverable `solution.py` compiles and executes cleanly in an isolated temp dir (stderr surfaced on failure).
+        (c) Deliverable zips have non-empty CSVs without all-zero quantities, no placeholder text, and do not stuff reference PDFs.
+        """
         zips = []
+        sol_pys = []
+        all_out = []
         for p in (self.candidate_paths or [])[:40]:
+            low = p.lower()
             if p.lower().endswith(".zip") and p.startswith("/"):
                 if p not in zips:
                     zips.append(p)
-        if not zips:
+            if low.endswith("solution.py") and p.startswith("/"):
+                if p not in sol_pys:
+                    sol_pys.append(p)
+            if ("/output" in low or low.endswith((".zip", ".ifc"))) and p.startswith("/"):
+                if p not in all_out:
+                    all_out.append(p)
+        if not (zips or sol_pys or all_out):
             return []
+        stub_map = getattr(self, "initial_stub_hashes", None) or {}
         probe_code = (
-            "import zipfile, json, os, csv, io\n"
-            f"zips = {zips[:8]!r}\n"
+            "import zipfile, json, os, csv, io, subprocess, tempfile, py_compile, shutil\n"
+            f"zips = {zips[:6]!r}\n"
+            f"sol_pys = {sol_pys[:4]!r}\n"
+            f"all_out = {all_out[:15]!r}\n"
+            f"stub_map = {stub_map!r}\n"
+            "import hashlib\n"
             "probs = []\n"
+            # Gate A: untouched initial stub detection
+            "for p in all_out:\n"
+            "    if os.path.isfile(p):\n"
+            "        try:\n"
+            "            h = hashlib.sha256(open(p, 'rb').read()).hexdigest()\n"
+            "            if p in stub_map and h == stub_map[p]:\n"
+            "                probs.append(f'{p} is STILL the untouched original starter stub/template (identical bytes). You MUST replace it with real model/code output.')\n"
+            "        except Exception:\n"
+            "            pass\n"
+            # Gate B: solution.py compile + sandbox smoke execution
+            "for sp in sol_pys:\n"
+            "    if not os.path.isfile(sp):\n"
+            "        probs.append(f'{sp} does not exist')\n"
+            "        continue\n"
+            "    try:\n"
+            "        py_compile.compile(sp, doraise=True)\n"
+            "    except Exception as e:\n"
+            "        probs.append(f'{sp} SYNTAX ERROR: {e}')\n"
+            "        continue\n"
+            "    tmpd = tempfile.mkdtemp(prefix='/tmp/_ple_smoke_')\n"
+            "    out_target = os.path.join(tmpd, 'model.ifc')\n"
+            "    try:\n"
+            "        cp = subprocess.run(['python3', sp, out_target], cwd=tmpd, capture_output=True, text=True, timeout=120)\n"
+            "        if cp.returncode != 0:\n"
+            "            err_tail = (cp.stderr or cp.stdout or '')[-1200:].strip()\n"
+            "            probs.append(f'{sp} RUNTIME ERROR (exit {cp.returncode}): {err_tail}')\n"
+            "        elif not os.path.isfile(out_target):\n"
+            "            # Some tasks hardcode output path instead of argv[1]; check if script wrote anything at all\n"
+            "            written = []\n"
+            "            for r_, d_, f_ in os.walk(tmpd):\n"
+            "                for fn_ in f_:\n"
+            "                    written.append(os.path.join(r_, fn_))\n"
+            "            if not written:\n"
+            "                probs.append(f'{sp} ran without error but produced NO output file in its working directory (check expected output path argument handling in task instructions).')\n"
+            "    except subprocess.TimeoutExpired:\n"
+            "        probs.append(f'{sp} timed out (>120s) during test run')\n"
+            "    except Exception as e:\n"
+            "        probs.append(f'{sp} smoke test error: {e}')\n"
+            "    finally:\n"
+            "        shutil.rmtree(tmpd, ignore_errors=True)\n"
+            # Gate C: zip quality, placeholder text, all-zero numeric rows, reference PDF stuffing
             "for z in zips:\n"
             "    if not os.path.isfile(z) or os.path.getsize(z) == 0:\n"
             "        probs.append(f'{z} missing or 0 bytes')\n"
@@ -1244,28 +1304,50 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             "            names = [n for n in zf.namelist() if not n.endswith('/') ]\n"
             "            if not names:\n"
             "                probs.append(f'{z} is an empty zip')\n"
+            "            pdfs = [n for n in names if n.lower().endswith('.pdf')]\n"
+            "            eng_exts = ('.csv', '.xlsx', '.xls', '.md', '.docx', '.dxf', '.ifc', '.json', '.py')\n"
+            "            has_eng_file = any(n.lower().endswith(eng_exts) for n in names)\n"
+            "            if pdfs and not has_eng_file and os.path.getsize(z) > 2_000_000:\n"
+            "                probs.append(f'{z} contains ONLY reference PDFs ({pdfs[:3]}) and none of the required CSV/XLSX/MD/DXF deliverables — rebuild zip with the required deliverable files.')\n"
             "            for n in names:\n"
+            "                if n.lower().endswith(('.pdf', '.png', '.jpg', '.dxf', '.ifc')):\n"
+            "                    continue\n"
             "                raw = zf.read(n)\n"
             "                txt = raw.decode('utf-8', 'replace').lower()\n"
-            "                if 'placeholder' in txt or 'to be completed after' in txt or 'draft (to be' in txt:\n"
-            "                    probs.append(f'{z}!{n} still contains placeholder/draft text')\n"
+            "                if '[placeholder' in txt or 'placeholder text' in txt or 'to be completed after' in txt or 'lorem ipsum' in txt or 'todo: fill' in txt:\n"
+            "                    probs.append(f'{z}!{n} contains placeholder/draft text')\n"
             "                if n.endswith('.csv'):\n"
-            "                    rows = [r for r in raw.decode('utf-8', 'replace').splitlines() if r.strip()]\n"
-            "                    if len(rows) <= 1:\n"
+            "                    lines = [r for r in raw.decode('utf-8', 'replace').splitlines() if r.strip()]\n"
+            "                    if len(lines) <= 1:\n"
             "                        probs.append(f'{z}!{n} has only a header and 0 data rows')\n"
+            "                    elif len(lines) > 2:\n"
+            "                        all_zero_num = True\n"
+            "                        any_num = False\n"
+            "                        for ln in lines[1:6]:\n"
+            "                            for cell in ln.split(',')[2:]:\n"
+            "                                c = cell.strip()\n"
+            "                                try:\n"
+            "                                    fv = float(c)\n"
+            "                                    any_num = True\n"
+            "                                    if abs(fv) > 1e-9:\n"
+            "                                        all_zero_num = False\n"
+            "                                except Exception:\n"
+            "                                    pass\n"
+            "                        if any_num and all_zero_num:\n"
+            "                            probs.append(f'{z}!{n} appears to contain ALL-ZERO numeric quantities (check real takeoff/computation numbers, never leave placeholder zeros).')\n"
             "    except Exception as e:\n"
             "        probs.append(f'{z} unreadable zip: {type(e).__name__}: {e}')\n"
-            "print('QUALITY_PROBS_JSON:' + json.dumps(probs[:8]))\n"
+            "print('QUALITY_PROBS_JSON:' + json.dumps(probs[:10]))\n"
         )
         import shlex as _sh
-        r = await self.session.exec("python3 -c " + _sh.quote(probe_code), timeout_sec=30)
-        out = r.get("output") or ""
-        for line in out.splitlines():
-            if line.startswith("QUALITY_PROBS_JSON:"):
-                try:
+        try:
+            r = await self.session.exec("python3 -c " + _sh.quote(probe_code), timeout_sec=160)
+            out = r.get("output") or ""
+            for line in out.splitlines():
+                if line.startswith("QUALITY_PROBS_JSON:"):
                     return json.loads(line.split("QUALITY_PROBS_JSON:", 1)[1])
-                except Exception:
-                    pass
+        except Exception as _qe:
+            await self.session.log(f"quality check warning (non-fatal): {_qe!r}")
         return []
 
     async def _wrap_up_with_mandatory_delivery(self, reason: str, extra_feedback: str = "") -> str:
@@ -1299,7 +1381,8 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                         f"[MANDATORY DELIVERY SPRINT — {reason}]\n"
                         f"The deliverable files are missing or still contain placeholder/empty content:\n{missing_block}{fb_block}\n\n"
                         "ALL read-only exploration (`view_image`, `index_workspace`) is DISABLED. "
-                        "Immediately write a concise Python script (`write_file` to `/tmp/solve_now.py`, <=70 lines per write, then run it with `bash`) "
+                        "If a `solution.py` error or traceback is listed above, READ THE ERROR CAREFULLY and fix `/app/files/.../output/solution.py` (or the exact deliverable path) directly so running it produces the required output file without errors. " + 
+                        "Otherwise write a concise Python script (`write_file` to `/tmp/solve_now.py`, <=60 lines per write, then run it with `bash`) "
                         "that populates real numbers from the measurements/specs already in your context (never leave all quantities = 0 and never write 'placeholder' text) "
                         "and creates every required deliverable file at its exact required path (including a valid `submission.zip` with all required member CSV/MD files filled with real content). "
                         "You have at most 12 tool calls. Act with tool calls immediately — do not reply with prose until the files are written and verified on disk."
@@ -1696,6 +1779,8 @@ async def _solve_impl(session: taskbridge.Session) -> str:
             await session.log(f"preload libs non-fatal error: {exc!r}")
 
     agent.candidate_paths = extract_candidate_paths(session.instruction, session.workdir)
+    # Snapshot initial deliverable stub hashes so untouched starter files are never accepted as real deliverables
+    agent.initial_stub_hashes = await _snapshot_initial_stubs(session, agent.candidate_paths)
     left = session.time_left()
     agent.total_task_sec = left
     minutes = int(left / 60) if left else "unlimited"
@@ -1748,6 +1833,31 @@ async def _solve_impl(session: taskbridge.Session) -> str:
     if not summary.strip():
         summary = await agent.finish("Work complete.")
     return summary or session.final_message or "Deliverables produced; see container output files."
+
+
+async def _snapshot_initial_stubs(session: taskbridge.Session, paths: list[str]) -> dict[str, str]:
+    """Record sha256 of files that ALREADY exist at deliverable paths before agent runs (starter stubs/templates)."""
+    import shlex as _sh
+    code = (
+        "import hashlib, json, os\n"
+        f"ps = {list(paths)[:30]!r}\n"
+        "out = {}\n"
+        "for p in ps:\n"
+        "    if os.path.isfile(p) and os.path.getsize(p) < 50_000_000:\n"
+        "        try:\n"
+        "            out[p] = hashlib.sha256(open(p, 'rb').read()).hexdigest()\n"
+        "        except Exception:\n"
+        "            pass\n"
+        "print('STUB_SHA_JSON:' + json.dumps(out))\n"
+    )
+    try:
+        r = await session.exec("python3 -c " + _sh.quote(code), timeout_sec=20)
+        for line in (r.get("output") or "").splitlines():
+            if line.startswith("STUB_SHA_JSON:"):
+                return json.loads(line.split("STUB_SHA_JSON:", 1)[1])
+    except Exception:
+        pass
+    return {}
 
 
 async def solve(session: taskbridge.Session) -> str:

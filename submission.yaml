@@ -19,20 +19,18 @@ install: >-
   && uv pip install --no-index --find-links {src}/wheels_runtime --python /opt/harness/venv/bin/python openai==3.26.1 websockets==15.0.1
 serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
-  # Safe context compaction threshold for 128k-context sponsored models (official baseline uses 90000).
-  # Prevents HTTP 400 context overflow on models whose context_window is not yet learned from an API error.
+  # Safe context compaction threshold for 128k-context sponsored models.
   COMPACT_AT_TOKENS: "90000"
   # Bound per-turn output to keep single-call latency predictable and avoid runaway thinking essays.
-  MAX_OUTPUT_TOKENS: "4096"
-  PER_CALL_TIMEOUT_SEC: "210"
-  # medium reasoning effort: on both Gemini (supports low/medium/high) and DeepSeek, medium cuts reasoning
-  # token burn by ~60% vs high/max (measured: high burned all 4096 tokens on pure reasoning with empty reply,
-  # whereas medium produced the correct result in 1.7k reasoning tokens / 23s). Directly improves cost Pareto.
-  REASONING_EFFORT: "none"
+  MAX_OUTPUT_TOKENS: "8192"
+  PER_CALL_TIMEOUT_SEC: "240"
+  # Low reasoning effort: official Gemini 4 supports low/medium/high; low cuts reasoning token burn and
+  # avoids empty visible replies caused by reasoning consuming the entire output budget.
+  REASONING_EFFORT: "low"
   ENABLE_VERIFIER: "1"
-  # Bounded engineering budgets (official task timeout is 6 h; bound main work to 64 steps or 45 min so
-  # verifier/fix loops always run well inside the session budget and cost stays controlled for the Pareto frontier).
-  MAX_AGENT_STEPS: "55"
-  MAX_AGENT_WALL_SEC: "1100"
-  MAX_VIEW_IMAGE_CALLS: "8"
+  # Bounded engineering budgets so verifier/fix loops always run inside the session budget and cost
+  # stays controlled for the performance-cost Pareto frontier.
+  MAX_AGENT_STEPS: "60"
+  MAX_AGENT_WALL_SEC: "1500"
+  MAX_VIEW_IMAGE_CALLS: "6"
   VERIFIER_MAX_ROUNDS: "1"
