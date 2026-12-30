@@ -30,7 +30,7 @@ env:
   ENABLE_VERIFIER: "1"
   # Bounded engineering budgets so verifier/fix loops always run inside the session budget and cost
   # stays controlled for the performance-cost Pareto frontier.
-  MAX_AGENT_STEPS: "100"
-  MAX_AGENT_WALL_SEC: "2700"
-  MAX_VIEW_IMAGE_CALLS: "12"
+  MAX_AGENT_STEPS: "45"
+  MAX_AGENT_WALL_SEC: "1200"
+  MAX_VIEW_IMAGE_CALLS: "8"
   VERIFIER_MAX_ROUNDS: "1"
