@@ -23,16 +23,16 @@ env:
   # Prevents HTTP 400 context overflow on models whose context_window is not yet learned from an API error.
   COMPACT_AT_TOKENS: "90000"
   # Bound per-turn output to keep single-call latency predictable and avoid runaway thinking essays.
-  MAX_OUTPUT_TOKENS: "16384"
-  PER_CALL_TIMEOUT_SEC: "300"
+  MAX_OUTPUT_TOKENS: "4096"
+  PER_CALL_TIMEOUT_SEC: "210"
   # medium reasoning effort: on both Gemini (supports low/medium/high) and DeepSeek, medium cuts reasoning
   # token burn by ~60% vs high/max (measured: high burned all 4096 tokens on pure reasoning with empty reply,
   # whereas medium produced the correct result in 1.7k reasoning tokens / 23s). Directly improves cost Pareto.
-  REASONING_EFFORT: "medium"
+  REASONING_EFFORT: "none"
   ENABLE_VERIFIER: "1"
   # Bounded engineering budgets (official task timeout is 6 h; bound main work to 64 steps or 45 min so
   # verifier/fix loops always run well inside the session budget and cost stays controlled for the Pareto frontier).
-  MAX_AGENT_STEPS: "60"
-  MAX_AGENT_WALL_SEC: "1200"
-  MAX_VIEW_IMAGE_CALLS: "10"
+  MAX_AGENT_STEPS: "55"
+  MAX_AGENT_WALL_SEC: "1100"
+  MAX_VIEW_IMAGE_CALLS: "8"
   VERIFIER_MAX_ROUNDS: "1"

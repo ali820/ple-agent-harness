@@ -1218,43 +1218,95 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 if self.notes and not any(note_block[:60] in (m.get("content") or "") for m in self.messages[-4:] if m.get("role") == "user"):
                     self.messages.insert(2, {"role": "user", "content": note_block})
 
-    async def _wrap_up_with_mandatory_delivery(self, reason: str) -> str:
-        """Before allowing worker loop to exit, verify deliverables exist on disk. If missing, force a write-only
-        sprint (view_image and index_workspace DISABLED, max 10 steps) to generate a non-empty submission."""
+    def _deliverables_look_placeholder(self) -> list[str]:
+        """Sync-free flag computation (populated by _async_deliverable_quality_check via session.exec)."""
+        return getattr(self, "_placeholder_reasons", [])
+
+    async def _async_deliverable_quality_check(self) -> list[str]:
+        """Inspect zip deliverables on disk for empty CSVs / placeholder text so a stub draft is NOT mistaken for a real deliverable."""
+        zips = []
+        for p in (self.candidate_paths or [])[:40]:
+            if p.lower().endswith(".zip") and p.startswith("/"):
+                if p not in zips:
+                    zips.append(p)
+        if not zips:
+            return []
+        probe_code = (
+            "import zipfile, json, os, csv, io\n"
+            f"zips = {zips[:8]!r}\n"
+            "probs = []\n"
+            "for z in zips:\n"
+            "    if not os.path.isfile(z) or os.path.getsize(z) == 0:\n"
+            "        probs.append(f'{z} missing or 0 bytes')\n"
+            "        continue\n"
+            "    try:\n"
+            "        with zipfile.ZipFile(z) as zf:\n"
+            "            names = [n for n in zf.namelist() if not n.endswith('/') ]\n"
+            "            if not names:\n"
+            "                probs.append(f'{z} is an empty zip')\n"
+            "            for n in names:\n"
+            "                raw = zf.read(n)\n"
+            "                txt = raw.decode('utf-8', 'replace').lower()\n"
+            "                if 'placeholder' in txt or 'to be completed after' in txt or 'draft (to be' in txt:\n"
+            "                    probs.append(f'{z}!{n} still contains placeholder/draft text')\n"
+            "                if n.endswith('.csv'):\n"
+            "                    rows = [r for r in raw.decode('utf-8', 'replace').splitlines() if r.strip()]\n"
+            "                    if len(rows) <= 1:\n"
+            "                        probs.append(f'{z}!{n} has only a header and 0 data rows')\n"
+            "    except Exception as e:\n"
+            "        probs.append(f'{z} unreadable zip: {type(e).__name__}: {e}')\n"
+            "print('QUALITY_PROBS_JSON:' + json.dumps(probs[:8]))\n"
+        )
+        import shlex as _sh
+        r = await self.session.exec("python3 -c " + _sh.quote(probe_code), timeout_sec=30)
+        out = r.get("output") or ""
+        for line in out.splitlines():
+            if line.startswith("QUALITY_PROBS_JSON:"):
+                try:
+                    return json.loads(line.split("QUALITY_PROBS_JSON:", 1)[1])
+                except Exception:
+                    pass
+        return []
+
+    async def _wrap_up_with_mandatory_delivery(self, reason: str, extra_feedback: str = "") -> str:
+        """Before allowing worker loop to exit, verify deliverables exist AND are non-placeholder. If missing/stub, force write-only sprint."""
         try:
-            missing = self._critical_missing_files()
-            # Refresh missing list quickly via direct file check on critical paths
             crit = []
             for p in (self.candidate_paths or [])[:40]:
                 low = p.lower()
                 if ("/output" in low or low.endswith(".zip") or low.endswith(".ifc") or low.endswith("solution.py")) and ("/" in p):
-                    crit.append(p)
+                    if p not in crit:
+                        crit.append(p)
+            missing_now = []
             if crit:
-                chk_cmd = "python3 -c \"import os; ps=" + repr(crit[:15]) + "; print('\\n'.join(p for p in ps if not os.path.isfile(p)))\""
+                chk_cmd = "python3 -c \"import os; ps=" + repr(crit[:15]) + "; print('\n'.join(p for p in ps if not os.path.isfile(p)))\""
                 r = await self.session.exec(chk_cmd, timeout_sec=15)
                 missing_now = [l.strip() for l in (r.get("output") or "").splitlines() if l.strip()]
-            else:
-                missing_now = list(missing)
 
-            if missing_now:
-                await self.session.log(f"emergency write-only sprint triggered ({reason}); missing={missing_now[:5]}")
+            # Also check quality (empty CSVs / placeholder text) for existing zips
+            quality_probs = await self._async_deliverable_quality_check()
+
+            if missing_now or quality_probs:
+                await self.session.log(f"emergency delivery sprint triggered ({reason}); missing={missing_now[:4]} quality={quality_probs[:4]}")
                 old_tools = self.tools
-                # Restrict tools to writing-only tools (NO view_image, NO index_workspace, NO check_deliverables loops!)
-                self.tools = [t for t in (eb.TOOLS or []) if t.get("function", {}).get("name") in ("bash", "write_file", "edit_file", "run_python")]
-                # Append system-level directive with fresh user turn
+                # Keep bash, write_file, edit_file (standard tool schemas present on client)
+                self.tools = [t for t in (eb.TOOLS or []) if t.get("function", {}).get("name") in ("bash", "write_file", "edit_file")]
+                missing_block = "\n".join(f"- {p}" for p in (missing_now + quality_probs)[:12])
+                fb_block = ("\nReviewer feedback on what failed:\n" + extra_feedback[:2000]) if extra_feedback else ""
                 self.messages.append({
                     "role": "user",
                     "content": (
-                        f"[MANDATORY DELIVERY OVERRIDE — {reason}]\n"
-                        f"The following REQUIRED deliverable files DO NOT EXIST yet on disk:\n"
-                        + "\n".join(f"- {p}" for p in missing_now[:10])
-                        + "\n\nALL READ-ONLY RESEARCH TOOLS ARE NOW DISABLED. You have AT MOST 10 tool calls left, and you are ONLY allowed to write/run code (`write_file`, `bash`, `run_python`) to CREATE these files NOW. "
-                        "Do NOT read more PDFs, do NOT render images, do NOT explain plans — write a self-contained Python generator script using the facts already in your conversation context and RUN IT IMMEDIATELY to produce non-empty files at these exact absolute paths. "
-                        "If the deliverable is `submission.zip`, build all its required member files in a staging folder and create the zip at the exact absolute path! Best-effort estimates are infinitely better than missing files (which score ZERO)."
+                        f"[MANDATORY DELIVERY SPRINT — {reason}]\n"
+                        f"The deliverable files are missing or still contain placeholder/empty content:\n{missing_block}{fb_block}\n\n"
+                        "ALL read-only exploration (`view_image`, `index_workspace`) is DISABLED. "
+                        "Immediately write a concise Python script (`write_file` to `/tmp/solve_now.py`, <=70 lines per write, then run it with `bash`) "
+                        "that populates real numbers from the measurements/specs already in your context (never leave all quantities = 0 and never write 'placeholder' text) "
+                        "and creates every required deliverable file at its exact required path (including a valid `submission.zip` with all required member CSV/MD files filled with real content). "
+                        "You have at most 12 tool calls. Act with tool calls immediately — do not reply with prose until the files are written and verified on disk."
                     ),
                 })
                 try:
-                    summary = await self._fix_run(max_steps=10)
+                    summary = await self._fix_run(max_steps=12, force_tool_first=10)
                 finally:
                     self.tools = old_tools
                 try:
@@ -1264,7 +1316,6 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 if summary and summary.strip() and "DSML" not in summary:
                     self.session.final_message = summary
             else:
-                # Deliverables exist on disk — get a clean concise summary (1 non-tool call) and mirror paths
                 try:
                     await self.mirror_deliverables(None)
                 except Exception:
@@ -1273,7 +1324,7 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
                 return summary
         except Exception as e_sw:
             await self.session.log(f"mandatory delivery wrap error: {e_sw!r}")
-        return self.session.final_message or "Deliverables produced on disk."
+        return self.session.final_message or "Deliverables finalized on disk."
 
     def _critical_missing_files(self) -> list[str]:
         """Paths from instruction that look like specific output deliverables and are missing without alternatives."""
@@ -1388,22 +1439,26 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             })
             self.tools = list(eb.TOOLS) + EXTRA_TOOLS
             await self._attach_mcp_functions()
-            fix_summary = await self._fix_run(max_steps=8)
+            fix_summary = await self._wrap_up_with_mandatory_delivery("Reviewer reported FAIL", extra_feedback=verdict, force_fix=True)
             if fix_summary:
                 worker_summary = fix_summary
 
         return worker_summary
 
-    async def _fix_run(self, max_steps: int = 8) -> str:
+    async def _fix_run(self, max_steps: int = 8, force_tool_first: int = 3) -> str:
         nudges = 0
         for _fs in range(max_steps):
             left = self.session.time_left()
             if left is not None and left < self.finish_margin:
                 return await self.finish("Time is almost up after fixes.")
+            tc_mode = "required" if (_fs < force_tool_first) else "auto"
             try:
-                reply = await self.complete(reserve=self.finish_margin)
+                reply = await self.complete(tool_choice=tc_mode, reserve=self.finish_margin)
             except (eb.OutOfTime, eb.CutOff):
                 return ""
+            except Exception as e_c:
+                await self.session.log(f"fix turn complete error (non-fatal): {e_c!r}")
+                break
             if reply.text or reply.calls:
                 self.messages.append(reply.message())
             text = eb.visible(reply.text)
@@ -1422,7 +1477,6 @@ print(json.dumps({"mirrored_count": len(copied), "operations": copied[:30]}, ens
             self.flush_vision_images()
             if self.prompt_tokens > self.compact_at():
                 await self.compact()
-        # Hard step budget reached in fix pass — summarize concisely without extra tool loops
         try:
             r = await self.complete(tool_choice="none", reserve=max(20, self.finish_margin))
             return eb.visible(r.text) or self.session.final_message
